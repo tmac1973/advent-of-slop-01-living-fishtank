@@ -28,10 +28,13 @@ Everything runs in your browser: no server, no accounts, no keys, nothing upload
   softens the edge. An outline drawing traps paper inside itself, which would come out as a sticker, so the
   trapped colour is cut too — with a Hollow switch for a solidly coloured subject. Tapping the preview re-seeds
   the fill from the colour under your finger, which is how you rescue a shadow or a hand in shot.
-- **What makes it a fish** (`hasTail` in `src/fish.ts`). The trimmed silhouette is measured column by column: a
-  tall first column, or a peak that pinches before swelling again, is a tail. The fish then swims in a wave,
-  head held straight, tail swung wide. Something with no tail at all — a blob, a potato — gets a translucent
-  fin grown for it, so nothing swims like a plankton. Eye marks blink now and then.
+- **Which way it swims** (`flipLayers` in `src/fish.ts`). The tank swims head-right and swings the tail at the
+  left, so a drawing has to say which end is which. The pad has a **Head: Right / Left** switch, and picking
+  Left mirrors the doodle as it is released — the flip is baked into the stored layers, so a saved fish
+  re-bakes identically and nothing has to remember a flag. Every fish can also be turned head-to-tail later
+  from the roster.
+- **The swim itself.** The sprite is drawn in ten strips, each offset sideways by a wave that is zero at the
+  head and widest at the tail, so a still drawing swims. Eye marks blink now and then.
 - **The tank** (`src/tank.ts`). One canvas: gradient water, drifting light shafts, a caustic surface, swaying
   plants, gravel, bubbles from two vents, and fish that wander, get hungry, avoid walls and each other.
 - **The net** (`drawNet` in `src/tank.ts`). A hoop, a mesh bag and a handle, drawn on the canvas and following

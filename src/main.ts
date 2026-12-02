@@ -8,6 +8,7 @@ import {
   PAD_H,
   PAD_W,
   buildSprite,
+  flipLayers,
   hashString,
   paintLayers,
   pickName,
@@ -334,6 +335,28 @@ function whenLabel(at: number): string {
   return `${Math.round(hours / 24)} d ago`;
 }
 
+/**
+ * Turn a fish head-to-tail. Doodles and stock fish are re-baked from their layers; a fish that came from a
+ * photo has no layers, so its baked sprite is mirrored instead.
+ */
+function flipFish(f: Fish): void {
+  if (f.layers.length > 0) {
+    f.layers = flipLayers(f.layers);
+    const sprite = buildSprite(f.layers);
+    if (sprite !== null) f.sprite = sprite;
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = f.sprite.w;
+  canvas.height = f.sprite.h;
+  const g = canvas.getContext('2d');
+  if (g === null) return;
+  g.translate(canvas.width, 0);
+  g.scale(-1, 1);
+  g.drawImage(f.sprite.canvas, 0, 0);
+  f.sprite = { canvas, w: canvas.width, h: canvas.height, eyes: f.sprite.eyes.map((e) => ({ x: canvas.width - e.x, y: e.y })) };
+}
+
 function renderRoster(): void {
   rosterList.replaceChildren();
   if (fish.length === 0) {
@@ -396,6 +419,16 @@ function renderRoster(): void {
       f.turn = 0.2;
       ripples.push({ x: f.x, y: f.y, t: 0 });
     });
+    const turn = document.createElement('button');
+    turn.type = 'button';
+    turn.className = 'ghost';
+    turn.textContent = '⇄';
+    turn.title = `Turn ${f.name} head to tail`;
+    turn.addEventListener('click', () => {
+      flipFish(f);
+      renderRoster();
+      persist();
+    });
     const bye = document.createElement('button');
     bye.type = 'button';
     bye.className = 'ghost danger';
@@ -408,7 +441,7 @@ function renderRoster(): void {
       refreshCount();
       persist();
     });
-    actions.append(poke, bye);
+    actions.append(poke, turn, bye);
     li.append(actions);
     rosterList.append(li);
   }
@@ -480,6 +513,8 @@ const padState = {
   drawing: false,
   current: null as Layer | null,
   shapeLayer: null as Layer | null,
+  /** Which end the head is on: true when it was drawn at the left, so the doodle is mirrored. */
+  flip: false,
   /** The curve being drawn: where you started, and the path you dragged. */
   pending: null as { a: number[]; b: number[]; path: number[][] } | null,
 };
@@ -736,6 +771,10 @@ $('pad-clear').addEventListener('click', () => {
 
 function openDoodle(): void {
   doodleStatus.textContent = '';
+  padState.flip = false;
+  const facing = $('doodle-flip');
+  facing.setAttribute('aria-pressed', 'false');
+  facing.textContent = 'Right';
   padState.layers = [];
   padState.undo = [];
   padState.shapeLayer = null;
@@ -749,15 +788,25 @@ function openDoodle(): void {
 $('btn-draw').addEventListener('click', openDoodle);
 $('doodle-cancel').addEventListener('click', () => closeSheet(doodleSheet));
 
+// Which end the head is on. The tank swings the tail at the left, so "Left" mirrors the doodle on the way in
+// rather than the fish swimming backwards.
+$('doodle-flip').addEventListener('click', (e) => {
+  padState.flip = !padState.flip;
+  const b = e.currentTarget as HTMLElement;
+  b.setAttribute('aria-pressed', String(padState.flip));
+  b.textContent = padState.flip ? 'Left' : 'Right';
+});
+
 $('doodle-release').addEventListener('click', () => {
-  const sprite = buildSprite(padState.layers);
+  const layers = padState.flip ? flipLayers(padState.layers) : padState.layers;
+  const sprite = buildSprite(layers);
   if (sprite === null) {
     doodleStatus.textContent = 'Nothing to release yet — draw a fish, or start from a shape.';
     doodleStatus.classList.add('bad');
     return;
   }
   doodleStatus.textContent = '';
-  addFish(sprite, padState.layers, 'doodle');
+  addFish(sprite, layers, 'doodle');
   closeSheet(doodleSheet);
 });
 

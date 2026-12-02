@@ -50,7 +50,7 @@ export function makeFish(
   bounds: Bounds,
 ): Fish {
   const rng = mulberry32(seed);
-  const scale = Math.max(0.55, Math.min(1.15, 150 / Math.max(sprite.body.w, sprite.body.h)));
+  const scale = Math.max(0.55, Math.min(1.15, 150 / Math.max(sprite.w, sprite.h)));
   return {
     id,
     name,
@@ -163,26 +163,6 @@ export function drawFish(ctx: CanvasRenderingContext2D, fish: Fish, time: number
   ctx.scale(dir, 1);
   ctx.translate(-sw / 2, -sh / 2);
 
-  if (sprite.autoTail) {
-    // Nothing on the left of the drawing that reads as a tail: grow one, so the fish does not swim like a
-    // plankton. It sits behind the sprite and follows the wave.
-    const len = sw * 0.3;
-    const spread = sh * 0.5;
-    const cy = sh / 2;
-    const tip = amp * sh * 1.4;
-    ctx.save();
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = tintOf(sprite);
-    ctx.beginPath();
-    ctx.moveTo(sw * 0.06, cy);
-    ctx.quadraticCurveTo(-len * 0.4, cy - spread * 0.55 + tip, -len * 0.15, cy - spread + tip * 1.6);
-    ctx.quadraticCurveTo(-len * 0.05, cy + tip, -len * 0.15, cy + spread + tip * 1.6);
-    ctx.quadraticCurveTo(-len * 0.4, cy + spread * 0.55 + tip, sw * 0.06, cy);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
   // The wave: strips from the tail (no movement at the head) — one drawImage per strip.
   const strips = 10;
   for (let i = 0; i < strips; i += 1) {
@@ -213,37 +193,6 @@ export function drawFish(ctx: CanvasRenderingContext2D, fish: Fish, time: number
   }
 
   ctx.restore();
-}
-
-let tintCache: { sprite: Sprite; tint: string } | null = null;
-
-/** The dominant colour of a sprite, for the tail the tank grows. Cached: it reads pixels. */
-function tintOf(sprite: Sprite): string {
-  if (tintCache !== null && tintCache.sprite === sprite) return tintCache.tint;
-  const n = 48;
-  const small = document.createElement('canvas');
-  small.width = n;
-  small.height = n;
-  const ctx = small.getContext('2d', { willReadFrequently: true });
-  let tint = '#9fd8e8';
-  if (ctx !== null) {
-    ctx.drawImage(sprite.canvas, 0, 0, n, n);
-    const data = ctx.getImageData(0, 0, n, n).data;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let count = 0;
-    for (let i = 0; i < n * n; i += 1) {
-      if ((data[i * 4 + 3] ?? 0) < 60) continue;
-      r += data[i * 4] ?? 0;
-      g += data[i * 4 + 1] ?? 0;
-      b += data[i * 4 + 2] ?? 0;
-      count += 1;
-    }
-    if (count > 0) tint = `rgb(${Math.round(r / count)}, ${Math.round(g / count)}, ${Math.round(b / count)})`;
-  }
-  tintCache = { sprite, tint };
-  return tint;
 }
 
 /* ----------------------------------------------------------------- scenery */

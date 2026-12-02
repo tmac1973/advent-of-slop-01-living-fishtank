@@ -1,9 +1,10 @@
 // Fish: the vector doodle, the sprite baked from it, and the shape data the tank animates from it.
 //
 // A fish is stored as `Layer`s (strokes and fills in pad coordinates), never as a bitmap, so it can be
-// re-baked at any size and survives a reload from localStorage. buildSprite() rasterises the layers, trims
-// the result to its ink, splits it into connected pieces and works out where the body, the tail and the
-// eyes are — that is what lets the tank bend a tail and blink an eye on a drawing it has never seen.
+// re-baked at any size and survives a reload from localStorage. buildSprite() rasterises the layers, trims the
+// result to its ink and finds the eye marks, which is what lets the tank blink an eye on a drawing it has
+// never seen. Which end is the head is not guessed: the person drawing says so, and a head-left fish is
+// mirrored on the way in.
 
 export type PathMode = 'fill' | 'stroke';
 
@@ -33,12 +34,6 @@ export type Sprite = {
   canvas: HTMLCanvasElement;
   w: number;
   h: number;
-  /** Where the body sits inside the sprite, in sprite pixels: the fish is drawn centred on it. */
-  body: { x: number; y: number; w: number; h: number };
-  /** Pivot for the tail swing, in sprite pixels. */
-  tailRoot: Point;
-  /** True when the drawing had no separate tail, so the tank grows one. */
-  autoTail: boolean;
   eyes: Point[];
 };
 
@@ -181,69 +176,29 @@ function addToBox(box: Box, x: number, y: number): void {
 }
 
 /**
- * Does this silhouette already have a tail? The ink is measured column by column: a fish narrows to a
- * peduncle before flaring out again, so the tail is what lies left of the biggest step up in height.
- * Something with no such step — a blob, a photo of a sock — gets a fin grown for it by the tank.
+ * A sprite from an already-trimmed canvas, head to the right. The tank swings the tail at the left end, so a
+ * drawing whose head is at the left is mirrored before it gets here.
  */
-function hasTail(canvas: HTMLCanvasElement): boolean {
-  const sw = canvas.width;
-  const sh = canvas.height;
-  const reduced = Math.max(1, Math.round(Math.max(sw, sh) / 200));
-  const mw = Math.max(1, Math.floor(sw / reduced));
-  const mh = Math.max(1, Math.floor(sh / reduced));
-  const small = document.createElement('canvas');
-  small.width = mw;
-  small.height = mh;
-  const sctx = readCtx(small);
-  if (sctx === null) return true;
-  sctx.drawImage(canvas, 0, 0, mw, mh);
-  const data = sctx.getImageData(0, 0, mw, mh).data;
-
-  const extent: number[] = [];
-  for (let x = 0; x < mw; x += 1) {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let y = 0; y < mh; y += 1) {
-      if ((data[(y * mw + x) * 4 + 3] ?? 0) > 24) {
-        lo = Math.min(lo, y);
-        hi = Math.max(hi, y);
-      }
-    }
-    extent.push(hi >= lo ? hi - lo + 1 : 0);
-  }
-  const tallest = Math.max(0, ...extent);
-  if (tallest === 0) return true;
-
-  let first = 0;
-  while (first < mw && (extent[first] ?? 0) === 0) first += 1;
-
-  // A drawn tail ends in a flat or fanned edge, so the ink is already tall in its very first column. A blob
-  // or an ellipse tapers to a point there, and gets a fin grown for it instead.
-  const edge = Math.max(0, ...extent.slice(first, first + 3));
-  if (edge >= tallest * 0.35) return true;
-
-  // Or a peak on the left that then pinches — the peduncle — before the body swells again.
-  let leftMax = 0;
-  for (let x = 0; x <= Math.floor(mw * 0.5); x += 1) {
-    leftMax = Math.max(leftMax, extent[x] ?? 0);
-    if (x < 2 || leftMax < tallest * 0.3) continue;
-    const here = extent[x] ?? 0;
-    if (here <= leftMax * 0.55 && (extent[Math.min(mw - 1, x + 2)] ?? 0) >= leftMax * 0.8) return true;
-  }
-  return false;
-}
-
-/** A sprite from an already-trimmed canvas: centred on itself, with a tail flag. */
 function spriteOf(trimmed: HTMLCanvasElement, eyes: Point[]): Sprite {
   return {
     canvas: trimmed,
     w: trimmed.width,
     h: trimmed.height,
-    body: { x: trimmed.width / 2, y: trimmed.height / 2, w: trimmed.width, h: trimmed.height },
-    tailRoot: { x: trimmed.width * 0.18, y: trimmed.height / 2 },
-    autoTail: !hasTail(trimmed),
     eyes,
   };
+}
+
+/**
+ * Mirror a doodle about the middle of the pad, so its head ends up at the right. Done once, when the fish is
+ * released: the layers stay the single source of truth, so a saved fish re-bakes identically and needs no
+ * "was flipped" flag anywhere.
+ */
+export function flipLayers(layers: Layer[]): Layer[] {
+  return layers.map((l) => ({
+    ...l,
+    clip: l.clip === undefined ? undefined : { ...l.clip, pts: l.clip.pts.map(([x = 0, y = 0]) => [PAD_W - x, y]) },
+    paths: l.paths.map((p) => ({ ...p, pts: p.pts.map(([x = 0, y = 0]) => [PAD_W - x, y]) })),
+  }));
 }
 
 /** Rasterise layers, trim to ink, and find the eyes. Null when the drawing is empty. */
@@ -357,7 +312,10 @@ export function paintLayers(ctx: CanvasRenderingContext2D, layers: Layer[]): voi
   }
 }
 
-/** A sprite straight from a picture, trimmed to its subject: the photo route. */
+/**
+ * A sprite straight from a picture, trimmed to its subject: the photo route. The photo dialog has its own
+ * Facing button, so this does not mirror anything itself.
+ */
 export function spriteFromBitmap(source: HTMLCanvasElement, maxDim = 360): Sprite | null {
   const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
   const w = Math.max(1, Math.round(source.width * scale));

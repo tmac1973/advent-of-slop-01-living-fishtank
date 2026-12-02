@@ -64,8 +64,8 @@
           <div class="pad-wrap">
             <canvas id="pad" width="720" height="440" aria-label="Drawing pad for one fish"></canvas>
             <p class="tip">
-              Head to the right, tail to the left. A separate shape behind the body reads as a tail and will
-              swing; a blob with no tail grows a fin of its own.
+              Draw the head at one end and the tail at the other — a separate shape behind the body swings as a
+              tail. Then say which end the head is on, under Facing.
             </p>
           </div>
 
@@ -88,6 +88,11 @@
             <div class="group" role="group" aria-label="Colours">
               <span class="label">Colour</span>
               <div id="swatches" class="swatches"></div>
+            </div>
+
+            <div class="group" role="group" aria-label="Facing">
+              <span class="label">Head</span>
+              <button type="button" class="chip" id="doodle-flip" aria-pressed="false" title="Which end is the head. The tail swings at the other end, so set this to whichever side you drew the face on.">Right</button>
             </div>
 
             <div class="group" role="group" aria-label="Shapes">
