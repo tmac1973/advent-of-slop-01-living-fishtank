@@ -3,20 +3,147 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <title>Living Fishtank — draw a fish, drop it in</title>
+    <meta
+      name="description"
+      content="An animated fishtank you stock with your own drawings: doodle a fish, or photograph one on paper, and it swims off into the tank."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Living Fishtank" />
+    <meta
+      property="og:description"
+      content="Draw a fish or take a photo of one, and it starts swimming. An animated aquarium that only you can stock."
+    />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. -->
     <advent-badge day="1"></advent-badge>
-    <main id="app"></main>
+
+    <main id="app">
+      <canvas id="tank" aria-label="The fishtank. Click the water to drop fish food."></canvas>
+
+      <header class="hud">
+        <h1>Living Fishtank</h1>
+        <p class="sub">Draw a fish. Drop it in. It swims.</p>
+      </header>
+
+      <p class="hint" id="hint">Click the water to feed them.</p>
+
+      <div class="toolbar" role="toolbar" aria-label="Tank controls">
+        <button type="button" class="primary" id="btn-draw">✎ Draw a fish</button>
+        <button type="button" id="btn-photo">📷 From a photo</button>
+        <button type="button" id="btn-feed">🍤 Feed</button>
+        <button type="button" id="btn-roster" aria-expanded="false">
+          🐠 <span id="count">0</span>
+        </button>
+      </div>
+
+      <!-- The fish you have released, newest first. -->
+      <aside class="roster" id="roster" hidden aria-label="Fish in the tank">
+        <div class="roster-head">
+          <h2>In the tank</h2>
+          <button type="button" class="ghost" id="btn-close-roster" aria-label="Close the list">✕</button>
+        </div>
+        <ul id="roster-list"></ul>
+        <button type="button" class="ghost danger" id="btn-empty">Empty the tank</button>
+      </aside>
+
+      <!-- Doodle a fish on the screen. -->
+      <section class="sheet" id="doodle-sheet" hidden aria-modal="true" role="dialog" aria-labelledby="doodle-title">
+        <div class="sheet-inner">
+          <h2 id="doodle-title">Draw a fish</h2>
+          <div class="pad-wrap">
+            <canvas id="pad" width="720" height="440" aria-label="Drawing pad for one fish"></canvas>
+            <p class="tip">Head to the right, tail to the left. Start from a shape, or just scribble.</p>
+          </div>
+
+          <div class="controls">
+            <div class="group" role="group" aria-label="Shapes">
+              <span class="label">Shape</span>
+              <button type="button" class="chip" data-stencil="none" aria-pressed="true">None</button>
+              <button type="button" class="chip" data-stencil="disc" aria-pressed="false">Disc</button>
+              <button type="button" class="chip" data-stencil="torpedo" aria-pressed="false">Slim</button>
+              <button type="button" class="chip" data-stencil="egg" aria-pressed="false">Egg</button>
+              <button type="button" class="chip" data-stencil="ribbon" aria-pressed="false">Ribbon</button>
+            </div>
+
+            <div class="group" role="group" aria-label="Colours">
+              <span class="label">Colour</span>
+              <div id="swatches" class="swatches"></div>
+            </div>
+
+            <div class="group" role="group" aria-label="Tools">
+              <span class="label">Tool</span>
+              <button type="button" class="chip" data-tool="brush" aria-pressed="true">Brush</button>
+              <button type="button" class="chip" data-tool="detail" aria-pressed="false">Detail</button>
+              <button type="button" class="chip" data-tool="eye" aria-pressed="false">Eye</button>
+              <button type="button" class="chip" data-tool="erase" aria-pressed="false">Eraser</button>
+            </div>
+
+            <div class="group">
+              <span class="label">Size</span>
+              <input type="range" id="brush-size" min="2" max="46" value="16" />
+            </div>
+          </div>
+
+          <p class="status" id="doodle-status" role="status"></p>
+
+          <div class="sheet-foot">
+            <button type="button" class="ghost" id="pad-undo">Undo</button>
+            <button type="button" class="ghost" id="pad-clear">Clear</button>
+            <span class="spacer"></span>
+            <button type="button" class="ghost" id="doodle-cancel">Cancel</button>
+            <button type="button" class="primary" id="doodle-release">Release 🐟</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Or take a drawing on paper into the tank. -->
+      <section class="sheet" id="photo-sheet" hidden aria-modal="true" role="dialog" aria-labelledby="photo-title">
+        <div class="sheet-inner">
+          <h2 id="photo-title">From a photo</h2>
+          <p class="tip">
+            Photograph a drawing on paper, or pick a picture. Tap the preview where the paper is to tell the tank
+            what to cut away.
+          </p>
+          <div class="cutout-wrap">
+            <canvas id="cutout" width="640" height="480" aria-label="Preview of the cut-out fish"></canvas>
+          </div>
+          <div class="controls">
+            <div class="group">
+              <span class="label">Cut</span>
+              <input type="range" id="tolerance" min="4" max="120" value="42" />
+            </div>
+            <div class="group">
+              <span class="label">Facing</span>
+              <button type="button" class="chip" id="flip" aria-pressed="false">Head right</button>
+            </div>
+            <div class="group">
+              <span class="label">Inside</span>
+              <button type="button" class="chip" id="hollow" aria-pressed="true" hidden>Hollow</button>
+            </div>
+            <div class="group">
+              <input type="file" id="file" accept="image/*" capture="environment" hidden />
+              <button type="button" class="ghost" id="btn-pick">Choose another picture…</button>
+            </div>
+          </div>
+          <p class="status" id="cutout-status" role="status"></p>
+          <div class="sheet-foot">
+            <span class="spacer"></span>
+            <button type="button" class="ghost" id="photo-cancel">Cancel</button>
+            <button type="button" class="primary" id="photo-release" disabled>Release 🐟</button>
+          </div>
+        </div>
+      </section>
+
+      <input type="file" id="doodle-file" accept="image/*" hidden />
+    </main>
   </body>
 </html>

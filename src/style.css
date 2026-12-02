@@ -1,0 +1,422 @@
+/* The tank fills the screen; everything else floats on top of it. */
+:root {
+  --ink: #eaf6f4;
+  --ink-dim: #a9c6c8;
+  --glass: rgba(6, 30, 38, 0.72);
+  --glass-soft: rgba(9, 42, 52, 0.55);
+  --edge: rgba(160, 225, 230, 0.22);
+  --accent: #ffb454;
+  --deep: #062a35;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--deep);
+  color: var(--ink);
+  font: 400 16px/1.5 ui-rounded, 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: relative;
+  height: 100%;
+}
+
+#tank {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* ------------------------------------------------------------------ chrome */
+
+.hud {
+  position: fixed;
+  top: clamp(0.75rem, 2vmin, 1.5rem);
+  left: clamp(0.75rem, 2vmin, 1.5rem);
+  pointer-events: none;
+  text-shadow: 0 2px 12px rgba(2, 14, 20, 0.8);
+}
+
+.hud h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.4vmin, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.hud .sub {
+  margin: 0.1rem 0 0;
+  color: var(--ink-dim);
+  font-size: clamp(0.8rem, 1.8vmin, 1rem);
+}
+
+.hint {
+  position: fixed;
+  bottom: clamp(0.75rem, 2.4vmin, 1.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--glass-soft);
+  backdrop-filter: blur(6px);
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  transition: opacity 0.6s;
+}
+
+.hint.gone {
+  opacity: 0;
+}
+
+/* Below the Advent badge, which sits in the very corner. */
+.toolbar {
+  position: fixed;
+  top: calc(clamp(0.75rem, 2vmin, 1.5rem) + 1.9rem);
+  right: clamp(0.75rem, 2vmin, 1.5rem);
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 60vw;
+}
+
+button {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 0.65rem;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    transform 0.1s,
+    border-color 0.15s;
+}
+
+button:hover {
+  border-color: rgba(200, 245, 250, 0.5);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: linear-gradient(#ffc46a, #ef9a34);
+  border-color: rgba(255, 226, 176, 0.7);
+  color: #2c1a04;
+  font-weight: 700;
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.danger {
+  color: #ffb3a7;
+}
+
+button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------ roster */
+
+.roster {
+  position: fixed;
+  top: calc(clamp(0.75rem, 2vmin, 1.5rem) + 5.1rem);
+  right: clamp(0.75rem, 2vmin, 1.5rem);
+  width: min(20rem, 84vw);
+  max-height: min(70vh, 34rem);
+  overflow: auto;
+  padding: 0.85rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.9rem;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+}
+
+.roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.roster h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.roster ul {
+  list-style: none;
+  margin: 0.6rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.roster li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.roster li canvas {
+  width: 68px;
+  height: 44px;
+  border-radius: 0.4rem;
+  background: linear-gradient(#0e4f63, #0a3a49);
+  flex: none;
+}
+
+.roster .who {
+  flex: 1;
+  min-width: 0;
+}
+
+.roster .name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ink);
+  padding: 0.1rem 0.3rem;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster .name:hover {
+  border-color: var(--edge);
+}
+
+.roster .name[contenteditable='true'] {
+  border-color: var(--accent);
+  background: rgba(0, 0, 0, 0.3);
+  text-overflow: clip;
+}
+
+.roster .when {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 0.72rem;
+}
+
+.roster li .actions {
+  display: flex;
+  gap: 0.2rem;
+  flex: none;
+}
+
+.roster li .actions button {
+  padding: 0.2rem 0.4rem;
+  font-size: 0.8rem;
+  border-radius: 0.45rem;
+}
+
+.roster .empty {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  padding: 0.4rem 0;
+}
+
+/* ------------------------------------------------------------------- sheets */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2vmin;
+  background: rgba(2, 12, 17, 0.66);
+  backdrop-filter: blur(4px);
+  z-index: 10;
+}
+
+.sheet[hidden] {
+  display: none;
+}
+
+.sheet-inner {
+  width: min(56rem, 96vw);
+  max-height: 96vh;
+  overflow: auto;
+  display: grid;
+  gap: 0.7rem;
+  padding: clamp(0.85rem, 2vmin, 1.4rem);
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: linear-gradient(160deg, #0b3b4a, #062631);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.sheet h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.tip {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+.pad-wrap,
+.cutout-wrap {
+  border: 1px solid var(--edge);
+  border-radius: 0.8rem;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0)) padding-box,
+    repeating-conic-gradient(rgba(255, 255, 255, 0.05) 0% 25%, rgba(255, 255, 255, 0.02) 0% 50%) 0 0 / 22px 22px;
+}
+
+#pad,
+#cutout {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+
+#pad {
+  cursor: crosshair;
+}
+
+#cutout {
+  cursor: pointer;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.label {
+  color: var(--ink-dim);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-right: 0.15rem;
+}
+
+.chip {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.85rem;
+  border-radius: 999px;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: rgba(255, 226, 176, 0.8);
+  color: #2c1a04;
+  font-weight: 700;
+}
+
+.swatches {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+input[type='range'] {
+  width: min(11rem, 40vw);
+  accent-color: var(--accent);
+}
+
+.sheet-foot {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+}
+
+.status.bad {
+  color: #ffb3a7;
+}
+
+@media (max-width: 40rem) {
+  /* On a narrow screen the buttons wrap to two rows, so they go above the title instead of beside it. */
+  .toolbar {
+    max-width: none;
+    left: clamp(0.75rem, 2vmin, 1.5rem);
+    justify-content: center;
+  }
+
+  .hud {
+    margin-top: 7.5rem;
+    text-align: center;
+    left: 0;
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    transition: none;
+  }
+}

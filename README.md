@@ -1,32 +1,39 @@
-# My Advent of AI Slop entry
+# Living Fishtank — Advent of AI Slop, day 1
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+> Create an animated fishtank, to which you can add fishes from your drawings.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+**Play with it: <https://tmac1973.github.io/advent-of-slop-01-living-fishtank/>**
 
-## Publishing
+Draw a fish on the screen, or photograph one on paper, and it swims off into the tank. Fish you release stay
+there tomorrow (they live in `localStorage`), you can name them, startle them, and empty the tank. Click the
+water to drop food and they will chase it down.
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+Everything runs in your browser: no server, no accounts, no keys, nothing uploaded.
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+## How it works
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+- **Doodle pad** (`src/main.ts` + `src/fish.ts`). A fish is stored as vector layers — strokes, fills, eyes,
+  erases — not as a bitmap, so it can be re-baked at any size and saved in a few hundred bytes. Shapes to start
+  from, a brush, a multiply "detail" brush, an eye tool and an eraser.
+- **From a photo** (`src/cutout.ts`). Paper is boring, so the app flood-fills inwards from the border over
+  pixels close to the border's median colour, drops speckles smaller than a fraction of the largest piece, and
+  softens the edge. An outline drawing traps paper inside itself, which would come out as a sticker, so the
+  trapped colour is cut too — with a Hollow switch for a solidly coloured subject. Tapping the preview re-seeds
+  the fill from the colour under your finger, which is how you rescue a shadow or a hand in shot.
+- **What makes it a fish** (`analyse`/`hasTail` in `src/fish.ts`). The trimmed silhouette is measured column by
+  column. A tall first column, or a peak that pinches before swelling again, is a tail; the fish then swims in
+  a wave, head held straight, tail swung wide. Something with no tail at all — a blob, a potato — gets a
+  translucent fin grown for it, so nothing swims like a plankton. Eye marks blink now and then.
+- **The tank** (`src/tank.ts`). One canvas: gradient water, drifting light shafts, a caustic surface, swaying
+  plants, gravel, bubbles from two vents, and fish that wander, get hungry, avoid walls and each other.
 
-## More
-
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+## Commands
 
 ```sh
 pnpm install
 pnpm dev      # http://localhost:5173/
-pnpm build
+pnpm build    # typecheck and build to dist/
 ```
+
+Built from the [Advent of AI Slop template](https://github.com/QuesmaOrg/advent-of-slop-template); pushing to
+`main` publishes it with GitHub Actions.
