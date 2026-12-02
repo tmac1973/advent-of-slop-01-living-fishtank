@@ -327,6 +327,33 @@ button[disabled] {
   cursor: pointer;
 }
 
+.stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.stock-card {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  padding: 0.5rem;
+  border-radius: 0.7rem;
+  background: linear-gradient(#0f5f76, #0a3a49);
+}
+
+.stock-card canvas {
+  width: 100%;
+  max-width: 10rem;
+  height: auto;
+  border-radius: 0.4rem;
+}
+
+.stock-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

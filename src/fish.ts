@@ -23,6 +23,8 @@ export type Layer = {
   paths: Path[];
   /** Paint only inside this outline: keeps a pattern from spilling off the body. */
   clip?: Path;
+  /** Set on the layer holding a starter shape, so undo can put the shape button back in charge of it. */
+  shape?: string;
 };
 
 export type Point = { x: number; y: number };

@@ -451,11 +451,13 @@ function closeSheet(sheet: HTMLElement): void {
 const doodleSheet = $('doodle-sheet');
 const doodleStatus = $('doodle-status');
 const photoSheet = $('photo-sheet');
+const stockSheet = $('stock-sheet');
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!doodleSheet.hidden) closeSheet(doodleSheet);
   else if (!photoSheet.hidden) closeSheet(photoSheet);
+  else if (!stockSheet.hidden) closeSheet(stockSheet);
   else if (!roster.hidden) $('btn-close-roster').click();
 });
 
@@ -474,7 +476,7 @@ const padState = {
   tool: 'brush' as Tool,
   color: PALETTE[0] ?? '#ff6b35',
   size: 16,
-  stencil: 'none',
+  stencil: '',
   drawing: false,
   current: null as Layer | null,
   shapeLayer: null as Layer | null,
@@ -672,16 +674,17 @@ if (shapeGroup !== null) {
   shapeGroup.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-stencil]');
     if (b === null) return;
-    const kind = b.dataset.stencil ?? 'none';
+    const kind = b.dataset.stencil ?? '';
+    // Clicking the shape that is already down takes it off again: that is how you get back to a blank pad.
+    const on = kind !== padState.stencil || padState.shapeLayer === null;
     padPush();
-    padState.stencil = kind;
-    setPressed(shapeGroup, 'stencil', kind);
-    // The shape is a layer of its own, so choosing another replaces it and the eraser can cut it.
     if (padState.shapeLayer !== null) padState.layers = padState.layers.filter((l) => l !== padState.shapeLayer);
     padState.shapeLayer = null;
-    if (kind !== 'none') {
-      // Clicking the shape you already have just recolours it.
-      const layer: Layer = { kind: 'body', color: padState.color, width: 3, alpha: 1, paths: [stencil(kind)] };
+    padState.stencil = on ? kind : '';
+    setPressed(shapeGroup, 'stencil', on ? kind : '');
+    if (on) {
+      // The shape takes the colour that is picked now, and keeps it: a swatch never repaints what is drawn.
+      const layer: Layer = { kind: 'body', color: padState.color, width: 3, alpha: 1, shape: kind, paths: [stencil(kind)] };
       padState.layers.unshift(layer);
       padState.shapeLayer = layer;
     }
@@ -702,11 +705,7 @@ for (const color of PALETTE) {
     padState.color = color;
     for (const s of swatches.querySelectorAll<HTMLElement>('.swatch')) s.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-pressed', 'true');
-    // Only the shape follows, and only when it is the sole thing on the pad — nothing drawn ever changes.
-    if (padState.shapeLayer !== null && padState.layers.length === 1) {
-      padState.shapeLayer.color = color;
-      padRedraw();
-    }
+    // Nothing on the pad changes colour, the shape included: undo and place it again in the new colour.
   });
   swatches.append(b);
 }
@@ -718,7 +717,11 @@ $('brush-size').addEventListener('input', (e) => {
 $('pad-undo').addEventListener('click', () => {
   const prev = padState.undo.pop();
   padState.layers = prev ?? [];
-  padState.shapeLayer = padState.layers.find((l) => l.paths[0]?.closed === true) ?? null;
+  // Whichever shape layer survived the undo is the one the buttons should point at.
+  const shape = padState.layers.find((l) => l.shape !== undefined);
+  padState.shapeLayer = shape ?? null;
+  padState.stencil = shape?.shape ?? '';
+  if (shapeGroup !== null) setPressed(shapeGroup, 'stencil', padState.stencil);
   padRedraw();
 });
 
@@ -726,8 +729,8 @@ $('pad-clear').addEventListener('click', () => {
   padPush();
   padState.layers = [];
   padState.shapeLayer = null;
-  padState.stencil = 'none';
-  if (shapeGroup !== null) setPressed(shapeGroup, 'stencil', 'none');
+  padState.stencil = '';
+  if (shapeGroup !== null) setPressed(shapeGroup, 'stencil', '');
   padRedraw();
 });
 
@@ -736,8 +739,8 @@ function openDoodle(): void {
   padState.layers = [];
   padState.undo = [];
   padState.shapeLayer = null;
-  padState.stencil = 'none';
-  if (shapeGroup !== null) setPressed(shapeGroup, 'stencil', 'none');
+  padState.stencil = '';
+  if (shapeGroup !== null) setPressed(shapeGroup, 'stencil', '');
   padRedraw();
   openSheet(doodleSheet);
   $('doodle-release').focus();
@@ -873,6 +876,51 @@ releasePhoto.addEventListener('click', () => {
   closeSheet(photoSheet);
 });
 
+/* ----------------------------------------------------------- stock fish */
+
+const stockGrid = $('stock-grid');
+let stockBuilt = false;
+
+/** Fill the picker once: these sprites are the same ones the tank shows. */
+function buildStockGrid(): void {
+  if (stockBuilt) return;
+  stockBuilt = true;
+  for (const stock of stockFish()) {
+    const sprite = buildSprite(stock.layers);
+    if (sprite === null) continue;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'stock-card';
+    card.title = `Drop in ${stock.name}.`;
+
+    const c = document.createElement('canvas');
+    c.width = 200;
+    c.height = 140;
+    const g = c.getContext('2d');
+    if (g !== null) {
+      const k = Math.min(184 / sprite.w, 124 / sprite.h);
+      g.drawImage(sprite.canvas, (200 - sprite.w * k) / 2, (140 - sprite.h * k) / 2, sprite.w * k, sprite.h * k);
+    }
+    const name = document.createElement('span');
+    name.className = 'stock-name';
+    name.textContent = stock.name;
+
+    card.append(c, name);
+    card.addEventListener('click', () => {
+      addFish(sprite, stock.layers, 'stock', stock.name);
+      closeSheet(stockSheet);
+    });
+    stockGrid.append(card);
+  }
+}
+
+$('btn-stock').addEventListener('click', () => {
+  buildStockGrid();
+  openSheet(stockSheet);
+});
+
+$('stock-close').addEventListener('click', () => closeSheet(stockSheet));
+
 /* ------------------------------------------------------------- adding one */
 
 let counter = 0;
@@ -883,7 +931,14 @@ function addFish(sprite: Sprite, layers: Layer[], source: FishSource, name?: str
   counter += 1;
   const seed = hashString(`${Date.now()}-${counter}-${sprite.w}x${sprite.h}`);
   const taken = new Set(fish.map((f) => f.name));
-  const f = makeFish(`f${Date.now().toString(36)}${counter}`, name ?? pickName(seed, taken), sprite, layers, seed, source, bounds);
+  let chosen = name ?? pickName(seed, taken);
+  // Dropping the same stock fish twice should not give two fish one name.
+  if (name !== undefined && taken.has(chosen)) {
+    let n = 2;
+    while (taken.has(`${chosen} ${n}`)) n += 1;
+    chosen = `${chosen} ${n}`;
+  }
+  const f = makeFish(`f${Date.now().toString(36)}${counter}`, chosen, sprite, layers, seed, source, bounds);
   f.x = bounds.w * (0.35 + Math.random() * 0.3);
   f.y = bounds.top + 30;
   f.vx = 0;
@@ -922,15 +977,15 @@ async function restore(): Promise<void> {
     fish.push(f);
   }
 
-  // A tank nobody has stocked yet starts with a few fish already swimming in it. Netted ones do not come
-  // back: once this browser has been shown the tank, what is in it is what the owner left.
+  // A tank nobody has visited starts with a single fish, so there is something alive in it but room to wonder
+  // where the rest come from. More arrive from the Stock fish button.
   if (entries.length === 0 && !seenTank()) {
-    stockFish().forEach((stock, i) => {
-      const sprite = buildSprite(stock.layers);
-      if (sprite === null) return;
+    const [first] = stockFish();
+    const sprite = first === undefined ? null : buildSprite(first.layers);
+    if (first !== undefined && sprite !== null) {
       counter += 1;
-      fish.push(makeFish(`s${i}-${counter}`, stock.name, sprite, stock.layers, hashString(stock.name), 'stock', bounds));
-    });
+      fish.push(makeFish(`s${counter}`, first.name, sprite, first.layers, hashString(first.name), 'stock', bounds));
+    }
     markTankSeen();
     save(fish);
   }

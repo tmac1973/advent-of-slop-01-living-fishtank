@@ -4,10 +4,11 @@
 
 **Play with it: <https://tmac1973.github.io/advent-of-slop-01-living-fishtank/>**
 
-Draw a fish on the screen, or photograph one on paper, and it swims off into the tank. The tank starts with a
-few fish already in it. Click the water to drop food and they chase it down; switch to the **net** and click a
-fish to take it out. Fish you release stay there tomorrow (they live in `localStorage`), and you can name them
-or startle them from the roster.
+Draw a fish on the screen, or photograph one on paper, and it swims off into the tank. A new tank comes with
+one fish in it and four more in the **Stock fish** kit, so there is something alive to look at and a reason to
+try the rest. Click the water to drop food and they chase it down; switch to the **net** and click a fish to
+take it out. Fish you release stay there tomorrow (they live in `localStorage`), and you can name them or
+startle them from the roster.
 
 Everything runs in your browser: no server, no accounts, no keys, nothing uploaded.
 
@@ -18,9 +19,10 @@ Everything runs in your browser: no server, no accounts, no keys, nothing upload
   a **curve** (drag an arc and it is fitted to one clean bend), a **blob** (draw around a shape, it comes back
   filled), a translucent **shade** for stripes, an eye tool and an eraser. Colour applies to what you draw
   next; a shape with nothing on top of it follows the swatch.
-- **Stock fish** (`src/stock.ts`). Four fish built from the same skeleton as the pad's starter shapes — body,
-  tail, two fins, a pattern, an eye — so a first visit shows a tank with something in it. They are released
-  only once per browser; netted ones do not come back.
+- **Stock fish** (`src/stock.ts`). Four fish built from one skeleton — body, tail, two fins, a pattern, an eye —
+  using the same vector layers the pad makes, so they can be netted and renamed like anything else. One of them
+  is released on a browser's first visit; the rest come from the **Stock fish** picker, which shows all four
+  and drops in the one you click. Dropping the same one twice names it "Blue 2", "Blue 3", and so on.
 - **From a photo** (`src/cutout.ts`). Paper is boring, so the app flood-fills inwards from the border over
   pixels close to the border's median colour, drops speckles smaller than a fraction of the largest piece, and
   softens the edge. An outline drawing traps paper inside itself, which would come out as a sticker, so the

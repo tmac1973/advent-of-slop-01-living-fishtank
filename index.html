@@ -38,6 +38,7 @@
 
       <div class="toolbar" role="toolbar" aria-label="Tank controls">
         <button type="button" class="primary" id="btn-draw" title="Draw a fish on the screen and drop it in.">✎ Draw a fish</button>
+        <button type="button" id="btn-stock" title="Drop in a fish that comes with the kit.">🐟 Stock fish</button>
         <button type="button" id="btn-photo" title="Photograph a drawing on paper, or pick a picture, and the paper is cut away.">📷 From a photo</button>
         <button type="button" id="btn-feed" aria-pressed="true" title="Drop some flakes. Clicking the water does the same.">🍤 Feed</button>
         <button type="button" id="btn-net" aria-pressed="false" aria-label="Net: click a fish to take it out" title="Scoop a fish out of the tank. Click a fish to net it.">🥅 Net</button>
@@ -91,11 +92,10 @@
 
             <div class="group" role="group" aria-label="Shapes">
               <span class="label">Start from</span>
-              <button type="button" class="chip" data-stencil="none" aria-pressed="true" title="A blank pad.">Nothing</button>
-              <button type="button" class="chip" data-stencil="disc" aria-pressed="false" title="A round body.">Disc</button>
-              <button type="button" class="chip" data-stencil="torpedo" aria-pressed="false" title="A long, slim body.">Slim</button>
-              <button type="button" class="chip" data-stencil="egg" aria-pressed="false" title="A tall body.">Egg</button>
-              <button type="button" class="chip" data-stencil="ribbon" aria-pressed="false" title="A long, wavy body.">Ribbon</button>
+              <button type="button" class="chip" data-stencil="disc" aria-pressed="false" title="A round body. Click it again to take it off.">Disc</button>
+              <button type="button" class="chip" data-stencil="torpedo" aria-pressed="false" title="A long, slim body. Click it again to take it off.">Slim</button>
+              <button type="button" class="chip" data-stencil="egg" aria-pressed="false" title="A tall body. Click it again to take it off.">Egg</button>
+              <button type="button" class="chip" data-stencil="ribbon" aria-pressed="false" title="A long, wavy body. Click it again to take it off.">Ribbon</button>
             </div>
           </div>
 
@@ -145,6 +145,19 @@
             <span class="spacer"></span>
             <button type="button" class="ghost" id="photo-cancel">Cancel</button>
             <button type="button" class="primary" id="photo-release" disabled>Release 🐟</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- The fish that come with the kit. -->
+      <section class="sheet" id="stock-sheet" hidden aria-modal="true" role="dialog" aria-labelledby="stock-title">
+        <div class="sheet-inner">
+          <h2 id="stock-title">Stock fish</h2>
+          <p class="tip">Drawn for you. Click one to drop it in — you can still net it out later.</p>
+          <div class="stock-grid" id="stock-grid"></div>
+          <div class="sheet-foot">
+            <span class="spacer"></span>
+            <button type="button" class="ghost" id="stock-close">Close</button>
           </div>
         </div>
       </section>
