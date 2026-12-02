@@ -21,6 +21,8 @@ export type Layer = {
   width: number;
   alpha: number;
   paths: Path[];
+  /** Paint only inside this outline: keeps a pattern from spilling off the body. */
+  clip?: Path;
 };
 
 export type Point = { x: number; y: number };
@@ -308,6 +310,10 @@ export function paintLayers(ctx: CanvasRenderingContext2D, layers: Layer[]): voi
   ctx.lineJoin = 'round';
   for (const layer of layers) {
     ctx.save();
+    if (layer.clip !== undefined) {
+      trace(ctx, layer.clip);
+      ctx.clip();
+    }
     if (layer.kind === 'erase') {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.strokeStyle = '#000';

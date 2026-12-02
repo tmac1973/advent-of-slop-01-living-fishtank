@@ -23,9 +23,13 @@ export type Fish = {
   speed: number;
   turn: number;
   seed: number;
-  source: 'doodle' | 'photo';
+  source: FishSource;
   bornAt: number;
+  /** Set while the net has it: the fish rises with the hoop and is gone when it leaves the water. */
+  scooped?: number;
 };
+
+export type FishSource = 'doodle' | 'photo' | 'stock';
 
 export type Food = { x: number; y: number; vy: number; size: number; eaten: boolean };
 export type Bubble = { x: number; y: number; r: number; v: number; wobble: number };
@@ -108,9 +112,10 @@ export function updateFish(fish: Fish, dt: number, bounds: Bounds, crowd: Fish[]
     const dx = fish.x - other.x;
     const dy = fish.y - other.y;
     const d = Math.hypot(dx, dy);
-    const reach = Math.max(60, (fish.sprite.w * fish.scale + other.sprite.w * other.scale) * 0.28);
+    // Reach: about one body length, so fish hold apart rather than swimming through each other.
+    const reach = Math.max(70, (fish.sprite.w * fish.scale + other.sprite.w * other.scale) * 0.42);
     if (d === 0 || d > reach) continue;
-    const push = ((reach - d) / reach) * 70;
+    const push = ((reach - d) / reach) * 130;
     fish.vx += (dx / d) * push * dt;
     fish.vy += (dy / d) * push * dt * 0.7;
   }
@@ -153,7 +158,8 @@ export function drawFish(ctx: CanvasRenderingContext2D, fish: Fish, time: number
 
   ctx.save();
   ctx.translate(fish.x, fish.y);
-  ctx.rotate(lean);
+  // In the net a fish stops steering and flops: it keeps its facing and wiggles instead of swimming.
+  ctx.rotate(fish.scooped === undefined ? lean : Math.sin(fish.scooped * 26) * 0.28 * dir);
   ctx.scale(dir, 1);
   ctx.translate(-sw / 2, -sh / 2);
 
@@ -386,6 +392,99 @@ export function drawFood(ctx: CanvasRenderingContext2D, food: Food[]): void {
     ctx.fill();
   }
   ctx.restore();
+}
+
+/* --------------------------------------------------------------------- net */
+
+export type Net = {
+  /** Where the hoop is, in tank coordinates. */
+  x: number;
+  y: number;
+  /** How far the handle reaches back, and at what angle it lies. */
+  reach: number;
+  angle: number;
+  /** 0 when idle, up to 1 while it is scooping. */
+  scoop: number;
+  /** A fish is coming up in it. */
+  holding: boolean;
+};
+
+export const NET_R = 42;
+
+export function drawNet(c: CanvasRenderingContext2D, net: Net, time: number): void {
+  const r = NET_R;
+  // The net drifts gently when it is only waiting, and lunges when it scoops.
+  const bob = net.scoop <= 0.001 ? Math.sin(time * 1.1) * 3 : 0;
+  const depth = r * (net.holding ? 1.05 : 0.85);
+
+  c.save();
+  c.translate(net.x, net.y + bob);
+  c.rotate(net.angle - net.scoop * 0.35);
+  c.translate(-net.scoop * 10, 0);
+
+  // Handle: up and back, out of the water.
+  c.strokeStyle = '#b98c53';
+  c.lineWidth = 8;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(r * 0.9, -r * 0.1);
+  c.lineTo(r * 0.9 + net.reach * 0.78, -r * 0.1 - net.reach * 0.62);
+  c.stroke();
+  c.strokeStyle = '#8a6236';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(r * 0.9 + net.reach * 0.52, -r * 0.1 - net.reach * 0.41);
+  c.lineTo(r * 0.9 + net.reach * 0.78, -r * 0.1 - net.reach * 0.62);
+  c.stroke();
+
+  // The bag, hanging below the hoop and bulging when it holds a fish.
+  c.beginPath();
+  c.moveTo(-r, 0);
+  c.quadraticCurveTo(-r * 0.62, depth * 0.92, 0, depth);
+  c.quadraticCurveTo(r * 0.62, depth * 0.92, r, 0);
+  c.closePath();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(226, 246, 250, 0.2)';
+  c.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  c.strokeStyle = 'rgba(236, 252, 255, 0.55)';
+  c.lineWidth = 1.3;
+  for (let i = -5; i <= 5; i += 1) {
+    c.beginPath();
+    c.moveTo(i * (r / 4), -r * 0.5);
+    c.lineTo(i * (r / 4) * 0.45, depth + r * 0.3);
+    c.stroke();
+  }
+  for (let i = 0; i <= 5; i += 1) {
+    const y = (i / 5) * depth;
+    const half = r * (1 - (i / 5) * 0.55);
+    c.beginPath();
+    c.moveTo(-half, y);
+    c.quadraticCurveTo(0, y + r * 0.16, half, y);
+    c.stroke();
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(236, 252, 255, 0.5)';
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(-r, 0);
+  c.quadraticCurveTo(-r * 0.62, depth * 0.92, 0, depth);
+  c.quadraticCurveTo(r * 0.62, depth * 0.92, r, 0);
+  c.stroke();
+
+  // Hoop.
+  c.strokeStyle = '#eaf8fa';
+  c.lineWidth = 4.5;
+  c.beginPath();
+  c.ellipse(0, 0, r, r * 0.42, 0, 0, TAU);
+  c.stroke();
+  c.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(0, 0, r - 3, Math.max(2, r * 0.42 - 3), 0, 0, TAU);
+  c.stroke();
+
+  c.restore();
 }
 
 export function drawRipples(ctx: CanvasRenderingContext2D, ripples: Ripple[]): void {

@@ -24,18 +24,22 @@ import {
   drawBubbles,
   drawFish,
   drawFood,
+  drawNet,
   drawRipples,
   drawWater,
   makeFish,
   makeScenery,
   updateFish,
+  NET_R,
   type Bounds,
   type Bubble,
   type Fish,
+  type FishSource,
   type Food,
   type Ripple,
 } from './tank';
-import { clearTank, load, loadBitmap, loadFile, save, type SavedFish } from './storage';
+import { stockFish } from './stock';
+import { clearTank, load, loadBitmap, loadFile, markTankSeen, save, seenTank, type SavedFish } from './storage';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -86,7 +90,8 @@ resize();
 function step(dt: number): void {
   time += dt;
 
-  for (const f of fish) updateFish(f, dt, bounds, fish, food, 260);
+  for (const f of fish) if (f.scooped === undefined) updateFish(f, dt, bounds, fish, food, 260);
+  stepNet(dt);
 
   for (const f of food) {
     if (f.eaten) continue;
@@ -122,19 +127,22 @@ function render(): void {
   drawWater(ctx, bounds, time, scenery);
   drawFood(ctx, food);
 
-  // Fish furthest from the surface swim behind the plants.
-  const back = fish.filter((f) => f.y > bounds.h * 0.62);
-  const front = fish.filter((f) => f.y <= bounds.h * 0.62);
+  // Fish furthest from the surface swim behind the plants; one in the net is always in front.
+  const back = fish.filter((f) => f.y > bounds.h * 0.62 && f.scooped === undefined);
+  const front = fish.filter((f) => f.y <= bounds.h * 0.62 || f.scooped !== undefined);
   for (const f of back) drawFish(ctx, f, time);
   for (const f of front) drawFish(ctx, f, time);
 
   drawBubbles(ctx, bubbles);
   drawRipples(ctx, ripples);
-  drawSurface(ctx);
+  if (mode === 'net' && (net.visible || net.catch !== null)) {
+    drawNet(ctx, { x: net.x, y: net.y, reach: 150, angle: -0.5, scoop: net.scoop, holding: net.holding }, time);
+  }
+  drawSurface(ctx, bounds.top, bounds.w);
 }
 
-/** A little foreground: the front glass edge and a shadow under the gravel. */
-function drawSurface(c: CanvasRenderingContext2D): void {
+/** A little foreground: the bright band just under the surface. */
+function drawSurface(c: CanvasRenderingContext2D, top: number, w: number): void {
   c.save();
   const g = c.createLinearGradient(0, 0, 0, bounds.top + 10);
   g.addColorStop(0, 'rgba(180, 240, 255, 0.22)');
@@ -170,12 +178,124 @@ function dropFood(x: number, y: number): void {
   hideHint();
 }
 
+/* --------------------------------------------------------------------- net */
+
+// The pointer is either a food tin or a net. As a net it follows the cursor, and a click scoops the nearest
+// fish and lifts it out of the water.
+type Mode = 'feed' | 'net';
+let mode: Mode = 'feed';
+
+const net = {
+  x: 0,
+  y: 0,
+  visible: false,
+  scoop: 0,
+  holding: false,
+  /** The fish coming up in the bag, and how far the lift has got. */
+  catch: null as Fish | null,
+  lift: 0,
+};
+
+const netBtn = $('btn-net');
+
+function setMode(next: Mode): void {
+  mode = next;
+  netBtn.setAttribute('aria-pressed', String(next === 'net'));
+  $('btn-feed').setAttribute('aria-pressed', 'false');
+  canvas.classList.toggle('netting', next === 'net');
+  if (next === 'net') {
+    hint.textContent = 'Click a fish with the net to take it out.';
+    hint.classList.remove('gone');
+    hintHidden = false;
+  }
+}
+
+function scoopAt(x: number, y: number): void {
+  net.scoop = 1;
+  let target: Fish | null = null;
+  let best = NET_R * 1.4;
+  for (const f of fish) {
+    if (f.scooped !== undefined) continue;
+    const d = Math.hypot(f.x - x, f.y - y);
+    if (d < best) {
+      best = d;
+      target = f;
+    }
+  }
+  if (target === null) {
+    ripples.push({ x, y, t: 0 });
+    return;
+  }
+  net.catch = target;
+  net.holding = true;
+  net.lift = 0;
+  target.scooped = 0;
+}
+
+/** The lift: the fish rides the hoop up to the surface, then it is gone. */
+function stepNet(dt: number): void {
+  if (net.scoop > 0) net.scoop = Math.max(0, net.scoop - dt * 1.6);
+
+  const caught = net.catch;
+  if (caught === null) return;
+  net.lift += dt * 1.5;
+  const k = Math.min(1, net.lift);
+  const surface = bounds.top - 6;
+  // The hoop leads and the fish follows, so the pair rises together.
+  net.y = net.y + (surface - 14 - net.y) * Math.min(1, dt * 4);
+  caught.x = caught.x + (net.x - caught.x) * Math.min(1, dt * 6);
+  caught.y = caught.y + (net.y - caught.y) * Math.min(1, dt * 6);
+  caught.scooped = k;
+
+  if (k >= 1) {
+    const i = fish.indexOf(caught);
+    if (i >= 0) fish.splice(i, 1);
+    for (let n = 0; n < 10; n += 1) {
+      bubbles.push({
+        x: caught.x + (Math.random() - 0.5) * 40,
+        y: surface + 10 + Math.random() * 20,
+        r: 2 + Math.random() * 4,
+        v: 30 + Math.random() * 40,
+        wobble: Math.random() * 6,
+      });
+    }
+    ripples.push({ x: caught.x, y: surface + 4, t: 0 });
+    net.catch = null;
+    net.holding = false;
+    persist();
+    if (!roster.hidden) renderRoster();
+  }
+}
+
+netBtn.addEventListener('click', () => setMode(mode === 'net' ? 'feed' : 'net'));
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  net.x = e.clientX - rect.left;
+  net.y = e.clientY - rect.top;
+  net.visible = true;
+});
+
+canvas.addEventListener('pointerleave', () => {
+  net.visible = false;
+});
+
 canvas.addEventListener('pointerdown', (e) => {
   const rect = canvas.getBoundingClientRect();
-  dropFood(e.clientX - rect.left, Math.min(bounds.bottom - 10, e.clientY - rect.top));
+  const x = e.clientX - rect.left;
+  const y = Math.min(bounds.bottom - 10, e.clientY - rect.top);
+  if (mode === 'net') {
+    net.x = x;
+    net.y = y;
+    net.visible = true;
+    scoopAt(x, y);
+    return;
+  }
+  dropFood(x, y);
 });
 
 $('btn-feed').addEventListener('click', () => {
+  setMode('feed');
   for (let i = 0; i < 3; i += 1) dropFood(bounds.w * (0.25 + Math.random() * 0.5), bounds.top + 12);
 });
 
@@ -259,7 +379,7 @@ function renderRoster(): void {
     });
     const when = document.createElement('span');
     when.className = 'when';
-    when.textContent = `${f.source === 'photo' ? 'photo' : 'doodle'} · ${whenLabel(f.bornAt)}`;
+    when.textContent = `${SOURCE_LABEL[f.source] ?? f.source} · ${whenLabel(f.bornAt)}`;
     who.append(name, when);
     li.append(who);
 
@@ -344,7 +464,9 @@ document.addEventListener('keydown', (e) => {
 const pad = $<HTMLCanvasElement>('pad');
 const pctx = must2d(pad);
 
-type Tool = 'brush' | 'detail' | 'eye' | 'erase';
+// Tool names as they appear in the UI. 'shade' is stored as layer kind 'detail', because that name is already
+// in fish tanks saved by earlier visits; the UI calls it what it looks like.
+type Tool = 'brush' | 'curve' | 'blob' | 'shade' | 'eye' | 'erase';
 
 const padState = {
   layers: [] as Layer[],
@@ -356,11 +478,80 @@ const padState = {
   drawing: false,
   current: null as Layer | null,
   shapeLayer: null as Layer | null,
+  /** The curve being drawn: where you started, and the path you dragged. */
+  pending: null as { a: number[]; b: number[]; path: number[][] } | null,
 };
+
+/**
+ * A smooth curve through a dragged path: the point furthest from the straight line between the ends becomes
+ * the control point, so an arc you draw by hand comes out as one clean bend, wobble removed.
+ */
+function fitCurve(path: number[][]): number[][] {
+  const a = path[0];
+  const b = path[path.length - 1];
+  if (a === undefined || b === undefined || path.length < 3) return path;
+  const ax = a[0] ?? 0;
+  const ay = a[1] ?? 0;
+  const bx = b[0] ?? 0;
+  const by = b[1] ?? 0;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let worst = 0;
+  let c = [(ax + bx) / 2, (ay + by) / 2];
+  for (const p of path) {
+    const px = p[0] ?? 0;
+    const py = p[1] ?? 0;
+    const t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+    const qx = ax + dx * Math.max(0, Math.min(1, t));
+    const qy = ay + dy * Math.max(0, Math.min(1, t));
+    const d = Math.hypot(px - qx, py - qy);
+    if (d > worst) {
+      worst = d;
+      c = [px, py];
+    }
+  }
+  // Push the control point out a little so the bend matches what was drawn rather than falling short.
+  const mid = [(ax + bx) / 2, (ay + by) / 2];
+  const ctrl = [mid[0]! + (c[0]! - mid[0]!) * 2, mid[1]! + (c[1]! - mid[1]!) * 2];
+  return bezier([ax, ay], ctrl, [bx, by]);
+}
+
+/** Sample a quadratic Bézier into a polyline, so a curve is stored like any other stroke. */
+function bezier(a: number[], c: number[], b: number[], n = 40): number[][] {
+  const pts: number[][] = [];
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    const u = 1 - t;
+    pts.push([
+      u * u * (a[0] ?? 0) + 2 * u * t * (c[0] ?? 0) + t * t * (b[0] ?? 0),
+      u * u * (a[1] ?? 0) + 2 * u * t * (c[1] ?? 0) + t * t * (b[1] ?? 0),
+    ]);
+  }
+  return pts;
+}
 
 function padRedraw(): void {
   pctx.clearRect(0, 0, pad.width, pad.height);
   paintLayers(pctx, padState.layers);
+  // The curve you are drawing, shown as it will come out.
+  const p = padState.pending;
+  if (p !== null) {
+    const pts = fitCurve(p.path);
+    pctx.save();
+    pctx.strokeStyle = padState.color;
+    pctx.lineWidth = padState.size;
+    pctx.lineCap = 'round';
+    pctx.globalAlpha = 0.65;
+    pctx.beginPath();
+    for (let i = 0; i < pts.length; i += 1) {
+      const q = pts[i];
+      if (i === 0) pctx.moveTo(q?.[0] ?? 0, q?.[1] ?? 0);
+      else pctx.lineTo(q?.[0] ?? 0, q?.[1] ?? 0);
+    }
+    pctx.stroke();
+    pctx.restore();
+  }
 }
 
 function padPush(): void {
@@ -377,19 +568,30 @@ pad.addEventListener('pointerdown', (e) => {
   pad.setPointerCapture(e.pointerId);
   padPush();
   const p = padPoint(e);
+
   if (padState.tool === 'eye') {
     padState.layers.push({ kind: 'eye', color: '#f7fff8', width: Math.max(6, padState.size * 0.6), alpha: 1, paths: [{ pts: [p], mode: 'stroke', closed: false }] });
     padRedraw();
     return;
   }
-  // 'brush' paints a body layer; 'detail' keeps its own kind (multiply); eyes returned above.
-  const kind: LayerKind = padState.tool === 'brush' ? 'body' : padState.tool;
+
+  if (padState.tool === 'curve') {
+    padState.pending = { a: p, b: p, path: [p] };
+    padState.drawing = true;
+    padRedraw();
+    return;
+  }
+
+  // Blob: a loop drawn freehand, filled when you let go.
+  const fillNow = padState.tool === 'blob';
+  const kind: LayerKind =
+    padState.tool === 'erase' ? 'erase' : padState.tool === 'shade' ? 'detail' : 'body';
   const layer: Layer = {
     kind,
     color: padState.color,
-    width: padState.tool === 'erase' ? padState.size * 2 : padState.tool === 'detail' ? Math.max(2, padState.size * 0.35) : padState.size,
-    alpha: padState.tool === 'detail' ? 0.55 : 1,
-    paths: [{ pts: [p], mode: 'stroke', closed: false }],
+    width: padState.tool === 'erase' ? padState.size * 2 : padState.tool === 'shade' ? Math.max(4, padState.size) : padState.size,
+    alpha: padState.tool === 'shade' ? 0.5 : 1,
+    paths: [{ pts: [p], mode: fillNow ? 'fill' : 'stroke', closed: fillNow }],
   };
   padState.layers.push(layer);
   padState.current = layer;
@@ -398,9 +600,19 @@ pad.addEventListener('pointerdown', (e) => {
 });
 
 pad.addEventListener('pointermove', (e) => {
-  if (!padState.drawing || padState.current === null) return;
-  const path = padState.current.paths[0];
+  if (!padState.drawing) return;
   const p = padPoint(e);
+
+  const pending = padState.pending;
+  if (pending !== null) {
+    pending.b = p;
+    const lastPt = pending.path[pending.path.length - 1];
+    if (lastPt === undefined || Math.hypot(p[0]! - lastPt[0]!, p[1]! - lastPt[1]!) >= 3) pending.path.push(p);
+    padRedraw();
+    return;
+  }
+
+  const path = padState.current?.paths[0];
   const lastPt = path?.pts[path.pts.length - 1];
   if (lastPt !== undefined && Math.hypot(p[0]! - lastPt[0]!, p[1]! - lastPt[1]!) < 2) return;
   path?.pts.push(p);
@@ -408,8 +620,32 @@ pad.addEventListener('pointermove', (e) => {
 });
 
 const endStroke = (): void => {
+  // Commit the curve that was just drawn, or close the blob that was just traced.
+  const pending = padState.pending;
+  if (pending !== null) {
+    const a = pending.a[0] ?? 0;
+    const ay = pending.a[1] ?? 0;
+    const b = pending.b[0] ?? 0;
+    const by = pending.b[1] ?? 0;
+    if (Math.hypot(b - a, by - ay) > 6 || pending.path.length > 4) {
+      padState.layers.push({
+        kind: 'body',
+        color: padState.color,
+        width: padState.size,
+        alpha: 1,
+        paths: [{ pts: fitCurve(pending.path), mode: 'stroke', closed: false }],
+      });
+    }
+    padState.pending = null;
+  }
+  const path = padState.current?.paths[0];
+  if (path !== undefined && padState.tool === 'blob' && path.pts.length > 3) {
+    path.closed = true;
+    path.mode = 'fill';
+  }
   padState.drawing = false;
   padState.current = null;
+  padRedraw();
 };
 
 pad.addEventListener('pointerup', endStroke);
@@ -444,6 +680,7 @@ if (shapeGroup !== null) {
     if (padState.shapeLayer !== null) padState.layers = padState.layers.filter((l) => l !== padState.shapeLayer);
     padState.shapeLayer = null;
     if (kind !== 'none') {
+      // Clicking the shape you already have just recolours it.
       const layer: Layer = { kind: 'body', color: padState.color, width: 3, alpha: 1, paths: [stencil(kind)] };
       padState.layers.unshift(layer);
       padState.shapeLayer = layer;
@@ -458,16 +695,16 @@ for (const color of PALETTE) {
   b.type = 'button';
   b.className = 'swatch';
   b.style.background = color;
-  b.title = color;
+  b.title = `Use ${color} for what you draw next. What is already on the pad keeps its colour.`;
   b.setAttribute('aria-label', `Colour ${color}`);
   b.setAttribute('aria-pressed', color === padState.color ? 'true' : 'false');
   b.addEventListener('click', () => {
     padState.color = color;
     for (const s of swatches.querySelectorAll<HTMLElement>('.swatch')) s.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-pressed', 'true');
-    if (padState.stencil !== 'none') {
-      const layer = padState.layers.find((l) => l === padState.shapeLayer);
-      if (layer !== undefined) layer.color = color;
+    // Only the shape follows, and only when it is the sole thing on the pad — nothing drawn ever changes.
+    if (padState.shapeLayer !== null && padState.layers.length === 1) {
+      padState.shapeLayer.color = color;
       padRedraw();
     }
   });
@@ -640,11 +877,13 @@ releasePhoto.addEventListener('click', () => {
 
 let counter = 0;
 
-function addFish(sprite: Sprite, layers: Layer[], source: Fish['source']): void {
+const SOURCE_LABEL: Record<FishSource, string> = { doodle: 'doodle', photo: 'photo', stock: 'stock' };
+
+function addFish(sprite: Sprite, layers: Layer[], source: FishSource, name?: string): void {
   counter += 1;
   const seed = hashString(`${Date.now()}-${counter}-${sprite.w}x${sprite.h}`);
   const taken = new Set(fish.map((f) => f.name));
-  const f = makeFish(`f${Date.now().toString(36)}${counter}`, pickName(seed, taken), sprite, layers, seed, source, bounds);
+  const f = makeFish(`f${Date.now().toString(36)}${counter}`, name ?? pickName(seed, taken), sprite, layers, seed, source, bounds);
   f.x = bounds.w * (0.35 + Math.random() * 0.3);
   f.y = bounds.top + 30;
   f.vx = 0;
@@ -682,6 +921,20 @@ async function restore(): Promise<void> {
     const f = makeFish(e.id, e.name, sprite, e.source === 'photo' ? [] : e.layers ?? [], e.seed >>> 0, e.source, bounds);
     fish.push(f);
   }
+
+  // A tank nobody has stocked yet starts with a few fish already swimming in it. Netted ones do not come
+  // back: once this browser has been shown the tank, what is in it is what the owner left.
+  if (entries.length === 0 && !seenTank()) {
+    stockFish().forEach((stock, i) => {
+      const sprite = buildSprite(stock.layers);
+      if (sprite === null) return;
+      counter += 1;
+      fish.push(makeFish(`s${i}-${counter}`, stock.name, sprite, stock.layers, hashString(stock.name), 'stock', bounds));
+    });
+    markTankSeen();
+    save(fish);
+  }
+
   refreshCount();
   if (fish.length > 0) {
     hint.textContent = 'Click the water to feed them.';

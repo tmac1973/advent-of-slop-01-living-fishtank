@@ -37,10 +37,11 @@
       <p class="hint" id="hint">Click the water to feed them.</p>
 
       <div class="toolbar" role="toolbar" aria-label="Tank controls">
-        <button type="button" class="primary" id="btn-draw">✎ Draw a fish</button>
-        <button type="button" id="btn-photo">📷 From a photo</button>
-        <button type="button" id="btn-feed">🍤 Feed</button>
-        <button type="button" id="btn-roster" aria-expanded="false">
+        <button type="button" class="primary" id="btn-draw" title="Draw a fish on the screen and drop it in.">✎ Draw a fish</button>
+        <button type="button" id="btn-photo" title="Photograph a drawing on paper, or pick a picture, and the paper is cut away.">📷 From a photo</button>
+        <button type="button" id="btn-feed" aria-pressed="true" title="Drop some flakes. Clicking the water does the same.">🍤 Feed</button>
+        <button type="button" id="btn-net" aria-pressed="false" aria-label="Net: click a fish to take it out" title="Scoop a fish out of the tank. Click a fish to net it.">🥅 Net</button>
+        <button type="button" id="btn-roster" aria-expanded="false" title="The fish in the tank: name them, startle them, or take them out.">
           🐠 <span id="count">0</span>
         </button>
       </div>
@@ -61,17 +62,26 @@
           <h2 id="doodle-title">Draw a fish</h2>
           <div class="pad-wrap">
             <canvas id="pad" width="720" height="440" aria-label="Drawing pad for one fish"></canvas>
-            <p class="tip">Head to the right, tail to the left. Start from a shape, or just scribble.</p>
+            <p class="tip">
+              Head to the right, tail to the left. A separate shape behind the body reads as a tail and will
+              swing; a blob with no tail grows a fin of its own.
+            </p>
           </div>
 
           <div class="controls">
-            <div class="group" role="group" aria-label="Shapes">
-              <span class="label">Shape</span>
-              <button type="button" class="chip" data-stencil="none" aria-pressed="true">None</button>
-              <button type="button" class="chip" data-stencil="disc" aria-pressed="false">Disc</button>
-              <button type="button" class="chip" data-stencil="torpedo" aria-pressed="false">Slim</button>
-              <button type="button" class="chip" data-stencil="egg" aria-pressed="false">Egg</button>
-              <button type="button" class="chip" data-stencil="ribbon" aria-pressed="false">Ribbon</button>
+            <div class="group" role="group" aria-label="Tools">
+              <span class="label">Tool</span>
+              <button type="button" class="chip" data-tool="brush" aria-pressed="true" title="Draw a line in the chosen colour.">Brush</button>
+              <button type="button" class="chip" data-tool="curve" aria-pressed="false" title="Press, drag, let go: a smooth curve from your start point to your end point, bending towards where you drag.">Curve</button>
+              <button type="button" class="chip" data-tool="blob" aria-pressed="false" title="Draw around a shape and it comes back filled. Good for a body or a tail.">Blob</button>
+              <button type="button" class="chip" data-tool="shade" aria-pressed="false" title="A soft translucent stroke, for stripes and shading. It sits over the colour underneath instead of replacing it.">Shade</button>
+              <button type="button" class="chip" data-tool="eye" aria-pressed="false" title="Drop an eye. The fish blinks it now and then.">Eye</button>
+              <button type="button" class="chip" data-tool="erase" aria-pressed="false" title="Rub ink out.">Eraser</button>
+            </div>
+
+            <div class="group">
+              <span class="label">Size</span>
+              <input type="range" id="brush-size" min="2" max="46" value="16" title="How thick the brush, curve and eraser are." />
             </div>
 
             <div class="group" role="group" aria-label="Colours">
@@ -79,17 +89,13 @@
               <div id="swatches" class="swatches"></div>
             </div>
 
-            <div class="group" role="group" aria-label="Tools">
-              <span class="label">Tool</span>
-              <button type="button" class="chip" data-tool="brush" aria-pressed="true">Brush</button>
-              <button type="button" class="chip" data-tool="detail" aria-pressed="false">Detail</button>
-              <button type="button" class="chip" data-tool="eye" aria-pressed="false">Eye</button>
-              <button type="button" class="chip" data-tool="erase" aria-pressed="false">Eraser</button>
-            </div>
-
-            <div class="group">
-              <span class="label">Size</span>
-              <input type="range" id="brush-size" min="2" max="46" value="16" />
+            <div class="group" role="group" aria-label="Shapes">
+              <span class="label">Start from</span>
+              <button type="button" class="chip" data-stencil="none" aria-pressed="true" title="A blank pad.">Nothing</button>
+              <button type="button" class="chip" data-stencil="disc" aria-pressed="false" title="A round body.">Disc</button>
+              <button type="button" class="chip" data-stencil="torpedo" aria-pressed="false" title="A long, slim body.">Slim</button>
+              <button type="button" class="chip" data-stencil="egg" aria-pressed="false" title="A tall body.">Egg</button>
+              <button type="button" class="chip" data-stencil="ribbon" aria-pressed="false" title="A long, wavy body.">Ribbon</button>
             </div>
           </div>
 

@@ -40,6 +40,15 @@ body {
   cursor: crosshair;
 }
 
+/* The drawn net follows the pointer in net mode, so hide the real one. */
+#tank.netting {
+  cursor: none;
+}
+
+#tank.netting:active {
+  cursor: none;
+}
+
 /* ------------------------------------------------------------------ chrome */
 
 .hud {

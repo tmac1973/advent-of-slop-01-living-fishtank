@@ -2,16 +2,34 @@
 // re-baked at any size; the picture route stores one trimmed PNG instead.
 
 import type { Layer } from './fish';
-import type { Fish } from './tank';
+import type { Fish, FishSource } from './tank';
 
 const KEY = 'living-fishtank.v1';
+/** Set once this browser has been shown the tank, so the stock fish are only ever released on a first visit. */
+const SEEN_KEY = 'living-fishtank.seen';
 const MAX_PHOTO_CHARS = 90_000;
+
+export function seenTank(): boolean {
+  try {
+    return localStorage.getItem(SEEN_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+export function markTankSeen(): void {
+  try {
+    localStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Nothing to remember.
+  }
+}
 
 export type SavedFish = {
   id: string;
   name: string;
   seed: number;
-  source: 'doodle' | 'photo';
+  source: FishSource;
   bornAt: number;
   layers?: Layer[];
   png?: string;
